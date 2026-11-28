@@ -1,7 +1,6 @@
 # Year 8 Japanese · Study app
 
-A single, self-contained `index.html` (no build step, no dependencies) that fetches `vocab.json`,
-`kanji.json` and `structures.json` and turns them into a study app.
+A static study app for Year 8 Japanese. It loads `vocab.json`, `kanji.json` and `structures.json` directly and requires no build step.
 
 ## Use it
 
@@ -15,22 +14,16 @@ python3 -m http.server 8000
 # then open http://localhost:8000
 ```
 
-Keep `index.html`, `vocab.json`, `kanji.json` and `structures.json` together.
+Serve the repository root so the page can load `assets/` and the three JSON files.
 
 ## What it does
 
-- **Browse** 480 vocabulary pairs (search, Japanese text-to-speech), 68 kanji (on/kun readings, the
-  words each appears in, notes and sources) and 76 grammar patterns (examples, variants, formation
-  notes).
-- **Study** any deck with multiple-choice quizzes or flashcards, filtered to due + new cards, new
-  cards, tricky cards or everything.
-- **Sentence mode** builds real sentences by filling grammar patterns with vocabulary of the right
-  type — adjectives with the nouns they suit, foods with eating/ordering patterns, places with
-  existence patterns, numbers with prices and ages. Each answer shows the full sentence, its
-  English meaning and the grammar rule it practises.
-- **Scheduled review**: correct answers move a word up at 1, 2, 4 then 7-day intervals; a missed
-  card returns tomorrow. Progress, accuracy and streaks are saved in `localStorage` only.
-- Keyboard shortcuts (number keys, Enter, Space, arrows), light/dark theme, phone-friendly layout.
+- Start a **daily review** with up to 10 due cards. When no cards are due, it offers new cards.
+- Build a session with **flashcards, multiple choice, typed recall, or listening**. Typed recall and listening use the vocabulary deck. Typed Japanese answers use your device’s Japanese keyboard, and listening uses the browser’s Japanese text-to-speech.
+- Browse **480 vocabulary entries, 68 kanji, and 76 grammar patterns**. Search or filter the library, bookmark cards, and practise from the matching results.
+- Practise **sentences** by filling in a blank from a translation. Feedback shows the full sentence and the grammar rule when available.
+- Check missed cards at the end of a session and retry them immediately. Missed cards become due after 10 minutes, and successful spaced reviews extend the interval up to 14 days.
+- Track coverage, accuracy, a daily answer goal, and a streak. The app stores progress and bookmarks in the current browser.
 
 ## Vocabulary metadata
 
