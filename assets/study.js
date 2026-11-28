@@ -873,8 +873,6 @@
     quiz: '<rect x="5" y="4" width="14" height="16" rx="2"/><path d="M8 9h.01M11 9h5m-8 5h.01M11 14h5"/>',
     pen: '<path d="m4 16 11-11 4 4L8 20H4zm9-9 4 4"/>',
     headphones: '<path d="M4 15v-3a8 8 0 0 1 16 0v3M4 14h4v6H6a2 2 0 0 1-2-2zm16 0h-4v6h2a2 2 0 0 0 2-2z"/>',
-    moon: '<path d="M20 15A8.5 8.5 0 0 1 9 4a8.5 8.5 0 1 0 11 11Z"/>',
-    sun: '<circle cx="12" cy="12" r="4"/><path d="M12 2v2m0 16v2M2 12h2m16 0h2M5 5l1 1m12 12 1 1M5 19l1-1M18 6l1-1"/>',
     close: '<path d="m6 6 12 12M18 6 6 18"/>'
   };
 
@@ -888,7 +886,7 @@
   ];
   const deckInfo = {
     vocab: { icon: 'book', colour: 'purple', symbol: 'あ', description: 'Words and everyday phrases', route: 'vocab' },
-    kanji: { icon: 'kanji', colour: 'green', symbol: '漢', description: 'Characters, meanings and readings', route: 'kanji' },
+    kanji: { icon: 'kanji', colour: 'blue', symbol: '漢', description: 'Characters, meanings and readings', route: 'kanji' },
     structures: { icon: 'grammar', colour: 'orange', symbol: '文', description: 'Patterns and example sentences', route: 'grammar' }
   };
   const modes = {
@@ -1334,7 +1332,7 @@
       caughtUp ? 'You’re caught up' : 'Up to 10 new cards';
     const rows = [
       ['Daily review', reviewStatus, 'clock', 'orange', button('Start review', 'quick', { mini: true, disabled: caughtUp })],
-      ['Exam translation', 'Translate complete sentences in either direction', 'pen', 'green',
+      ['Exam translation', 'Translate complete sentences in either direction', 'pen', '',
         button('Set up exam', 'exam-setup', { mini: true, primary: true })],
       ['Typed vocabulary', 'Recall words and phrases from memory', 'book', 'blue', button('Set up recall', 'typed-setup', { mini: true })]
     ];
@@ -1743,8 +1741,8 @@
   function applyTheme() {
     const theme = state.settings.theme || (matchMedia('(prefers-color-scheme: dark)').matches ? 'dark' : 'light');
     document.documentElement.dataset.theme = theme;
-    $('meta[name="theme-color"]').content = theme === 'dark' ? '#152421' : '#edf3f1';
-    $('#theme-toggle').innerHTML = theme === 'dark' ? icon('sun') + '<span>Light mode</span>' : icon('moon') + '<span>Dark mode</span>';
+    $('meta[name="theme-color"]').content = theme === 'dark' ? '#12151b' : '#f3f4f6';
+    $('#theme-toggle').setAttribute('aria-checked', String(theme === 'dark'));
   }
 
   function speak(text) {

@@ -3,10 +3,10 @@
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
-  <meta name="theme-color" content="#edf3f1">
+  <meta name="theme-color" content="#f3f4f6">
   <meta name="description" content="Study Year 8 Japanese with vocabulary, kanji, grammar and spaced review.">
   <title>Year 8 Japanese · Study Desk</title>
-  <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Crect width='64' height='64' rx='15' fill='%23176459'/%3E%3Ctext x='32' y='45' font-size='37' fill='white' text-anchor='middle'%3E%E5%AD%A6%3C/text%3E%3C/svg%3E">
+  <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Crect width='64' height='64' rx='8' fill='%232457af'/%3E%3Ctext x='32' y='45' font-size='37' fill='white' text-anchor='middle'%3E%E5%AD%A6%3C/text%3E%3C/svg%3E">
   <link rel="stylesheet" href="assets/study.css">
   <script src="assets/answers.js" defer></script>
   <script src="assets/study.js" defer></script>
@@ -15,14 +15,17 @@
   <a class="skip" href="#main" data-action="skip">Skip to content</a>
   <header class="topbar">
     <a class="brand" href="#home"><span class="brand-mark" lang="ja" aria-hidden="true">学</span><span>Study Desk<small>Year 8 Japanese</small></span></a>
-    <div id="breadcrumb"></div><div id="top-status"></div>
+    <div id="breadcrumb"></div>
+    <div class="topbar-controls">
+      <div id="top-status"></div>
+      <button type="button" id="theme-toggle" class="theme-toggle" data-action="theme" role="switch" aria-checked="false">
+        <span>Dark mode</span><span class="theme-track" aria-hidden="true"></span>
+      </button>
+    </div>
   </header>
   <aside class="sidebar" aria-label="Study Desk">
     <nav id="navigation" aria-label="Main navigation"></nav>
-    <div class="sidebar-bottom">
-      <div id="daily-goal"></div>
-      <button type="button" id="theme-toggle" class="theme-toggle" data-action="theme">Switch theme</button>
-    </div>
+    <div id="daily-goal" class="sidebar-bottom"></div>
   </aside>
   <div class="workspace">
     <nav id="view-tabs" class="view-tabs" aria-label="Current section"></nav>
