@@ -21,6 +21,7 @@
     items: { vocab: [], kanji: [], structures: [] },
     byType: {},
     structuresById: {},
+    readings: new Map(),
     progress: {},
     activity: {},
     settings: { theme: null, saved: [], goal: 10 },
@@ -170,6 +171,8 @@
       return { deck: 'structures', id: 's:' + entry.id, entry: entry };
     }).filter(Boolean);
 
+    state.readings = StudyAnswers.readingIndex(state.items.kanji);
+    poolCache = {};
     state.byType = {};
     state.items.vocab.forEach(function (item) {
       if (!item.type) return;
@@ -288,6 +291,9 @@
   }
 
   function plural(en) {
+    const irregular = { fish: 'fish', sheep: 'sheep', deer: 'deer', mouse: 'mice', person: 'people', child: 'children',
+      parents: 'parents', twins: 'twins', siblings: 'siblings', sisters: 'sisters', comics: 'comics' };
+    if (irregular[en]) return irregular[en];
     if (/(s|x|ch|sh)$/.test(en)) return en + 'es';
     if (/[^aeiou]y$/.test(en)) return en.slice(0, -1) + 'ies';
     return en + 's';
@@ -320,14 +326,26 @@
 
   function placePhrase(v) {
     if (v.type === 'country') return v.en.charAt(0).toUpperCase() + v.en.slice(1);
-    return 'the ' + v.en;
+    return v.type === 'locality' ? 'town' : 'the ' + v.en;
   }
 
-  function doVerb(v) { return v.type === 'sport' ? 'play' : 'do'; }
+  const activityPhrases = {
+    'かいもの': ['go shopping', 'shop'], 'ダンス': ['dance', 'do dance'],
+    'からて': ['do karate', 'practise karate', 'practice karate'],
+    'けんどう': ['do kendo', 'practise kendo', 'practice kendo'],
+    'しょどう': ['do calligraphy', 'practise calligraphy', 'practice calligraphy'],
+    'カラオケ': ['do karaoke', 'sing karaoke'], 'べんきょう': ['study'],
+    'れんしゅう': ['practise', 'practice'], 'サイクリング': ['go cycling', 'cycle', 'ride a bike'],
+    'ジョギング': ['go jogging', 'jog']
+  };
+
+  function activityPhrase(value) {
+    return value.action || activityPhrases[value.jp]?.[0] || (value.type === 'sport' ? 'play ' : 'do ') + value.en;
+  }
 
   function comparative(en) {
     var map = {
-      tasty: 'tastier', delicious: 'tastier', cute: 'cuter', big: 'bigger', small: 'smaller',
+      tasty: 'tastier', delicious: 'more delicious', cute: 'cuter', big: 'bigger', large: 'larger', small: 'smaller', little: 'smaller',
       new: 'newer', old: 'older', good: 'better', busy: 'busier', interesting: 'more interesting',
       beautiful: 'more beautiful', kind: 'kinder', cool: 'cooler', bright: 'brighter',
       expensive: 'more expensive', fun: 'more fun', smelly: 'smellier'
@@ -450,12 +468,12 @@
     {
       id: 'i_adj', group: 'adjs', src: 'describe_with_i_adjective',
       jp: '[n]は [a]です。', variants: SUBJECT_VARIANTS('i', 'base'), blank: 'a',
-      en: function (v) { return capitalise(thePhrase(v.n)) + ' is ' + v.a.en + '.'; }
+      en: function (v) { return capitalise(thePhrase(v.n)) + ' ' + beVerb(v.n) + ' ' + v.a.en + '.'; }
     },
     {
       id: 'na_adj', group: 'adjs', src: 'describe_with_na_adjective',
       jp: '[n]は [a]です。', variants: SUBJECT_VARIANTS('na', 'base'), blank: 'a',
-      en: function (v) { return capitalise(thePhrase(v.n)) + ' is ' + v.a.en + '.'; }
+      en: function (v) { return capitalise(thePhrase(v.n)) + ' ' + beVerb(v.n) + ' ' + v.a.en + '.'; }
     },
     {
       id: 'i_adj_neg', group: 'adjs', src: 'i_adjective_negative',
@@ -512,17 +530,17 @@
     {
       id: 'activity', group: 'verbs', src: 'activity_shimasu_statement',
       jp: '[x]を します。', slots: { x: 'activity' }, blank: 'x',
-      en: function (v) { return 'I ' + doVerb(v.x) + ' ' + v.x.en + '.'; }
+      en: function (v) { return 'I ' + activityPhrase(v.x) + '.'; }
     },
     {
       id: 'activity_neg', group: 'verbs', src: 'activity_shimasu_negative',
       jp: '[x]を しません。', slots: { x: 'activity' }, blank: 'x',
-      en: function (v) { return 'I do not ' + doVerb(v.x) + ' ' + v.x.en + '.'; }
+      en: function (v) { return 'I do not ' + activityPhrase(v.x) + '.'; }
     },
     {
       id: 'activity_q', group: 'verbs', src: 'activity_shimasu_question',
       jp: '[x]を しますか。', slots: { x: 'activity' }, blank: 'x',
-      en: function (v) { return 'Do you ' + doVerb(v.x) + ' ' + v.x.en + '?'; }
+      en: function (v) { return 'Do you ' + activityPhrase(v.x) + '?'; }
     },
     {
       id: 'eat', group: 'food', src: 'eat_something',
@@ -577,7 +595,7 @@
     {
       id: 'price_q', group: 'food', src: 'price_question',
       jp: '[i]は いくらですか。', slots: { i: 'item' }, blank: 'i',
-      en: function (v) { return 'How much is ' + thePhrase(v.i) + '?'; }
+      en: function (v) { return 'How much ' + beVerb(v.i) + ' ' + thePhrase(v.i) + '?'; }
     },
     {
       id: 'price', group: 'food', src: 'price_statement',
@@ -629,7 +647,7 @@
     {
       id: 'day_activity_q', group: 'questions', src: 'what_day_do_activity',
       jp: 'なんようびに [x]を しますか。', slots: { x: 'activity' }, blank: 'x',
-      en: function (v) { return 'On what day do you ' + doVerb(v.x) + ' ' + v.x.en + '?'; }
+      en: function (v) { return 'On what day do you ' + activityPhrase(v.x) + '?'; }
     }
   ];
 
@@ -650,18 +668,33 @@
     return null;
   }
 
-  function framePool(group) {
-    return FRAMES.filter(function (f) { return group === 'all' || f.group === group; });
+  function framePool(group, exam = false) {
+    return FRAMES.filter(frame => (!exam || !['built', 'famous_for'].includes(frame.id)) &&
+      (group === 'all' || frame.group === group));
   }
 
-  function buildSentenceCard(frame) {
+  function examSlot(frame, name, slot, values) {
+    if (slot === 'subject_person') {
+      return values.filter(value => !['わたし', 'ぼく', 'みなさん'].includes(value.jp) &&
+        !['parents', 'siblings', 'sisters', 'twins'].includes(value.en));
+    }
+    if (slot === 'place' || slot === 'reside') return values.filter(value => value.en !== 'place');
+    if (slot === 'instrument') return values.filter(value => value.item.play);
+    if (slot === 'colour') return values.filter(value => !['color', 'rainbow'].includes(value.en));
+    if (slot === 'category') return values.filter(value => ['さかな', 'どうぶつ', 'スポーツ', 'たべもの', 'のみもの', 'うた', 'がっき'].includes(value.jp));
+    if (slot === 'activity') return values.filter(value => value.type === 'sport' || activityPhrases[value.jp]);
+    if (slot === 'likable') return values.filter(value => value.type !== 'person' && value.type !== 'activity');
+    if (frame.id.endsWith('_noun') && name === 'n') return values.filter(value => !isPluralEn(value.en));
+    return values;
+  }
 
+  function buildSentenceCard(frame, direction) {
     var slots = frame.variants ? pick(frame.variants) : frame.slots;
     var values = {};
     var ok = true;
     Object.keys(slots).forEach(function (slotName) {
       var poolName = slots[slotName];
-      var list = pool(poolName);
+      var list = direction ? examSlot(frame, slotName, poolName, pool(poolName)) : pool(poolName);
       if (!list.length) { ok = false; return; }
       values[slotName] = pick(list);
     });
@@ -675,6 +708,27 @@
       if (other) values.b = other;
     }
 
+    const jp = fillFrame(frame.jp, values, null);
+    const english = frame.en(values);
+    const info = state.structuresById[frame.src];
+    const detailHtml = '<span lang="ja">' + esc(jp) + '</span><br>' + esc(english) +
+      '<br><small>' + esc(info?.formation || frameEn(frame.src)) + '</small>';
+    if (direction) {
+      const promptJa = direction === 'jp2en';
+      return {
+        kind: 'translation',
+        label: promptJa ? 'Translate into English' : 'Translate into Japanese',
+        prompt: promptJa ? jp : english,
+        promptJa,
+        promptClass: 'sentence',
+        direction,
+        answer: promptJa ? english : jp,
+        speech: jp,
+        mark: sentenceMarker(frame, values, direction),
+        detailHtml
+      };
+    }
+
     var target = values[frame.blank];
     var poolName = slots[frame.blank];
     var distractorPool = pool(poolName).map(function (v) { return v.jp; });
@@ -683,9 +737,7 @@
       distractorPool = distractorPool.concat(pool(fallback).map(function (v) { return v.jp; }));
     }
     var distractors = optionsFor(target.jp, distractorPool);
-    var jp = fillFrame(frame.jp, values, null);
     var prompt = fillFrame(frame.jp, values, frame.blank);
-    var english = frame.en(values);
 
     return {
       kind: 'sentence',
@@ -699,8 +751,7 @@
       correctIndex: Math.max(0, distractors.indexOf(target.jp)),
       answer: jp,
       speech: jp,
-      detailHtml: '<span lang="ja">' + esc(jp) + '</span><br>' + esc(english) +
-        '<br><small>' + esc(state.structuresById[frame.src]?.formation || frameEn(frame.src)) + '</small>'
+      detailHtml
     };
   }
 
@@ -843,7 +894,8 @@
   const modes = {
     flash: ['Flashcards', 'Recall and self-grade', 'cards'],
     quiz: ['Multiple choice', 'Pick the matching answer', 'quiz'],
-    typed: ['Type the answer', 'Recall vocabulary from memory', 'pen'],
+    exam: ['Exam translation', 'Translate a full sentence from memory', 'pen'],
+    typed: ['Typed vocabulary', 'Recall a word or phrase from memory', 'book'],
     listen: ['Listening', 'Hear Japanese and pick the meaning', 'headphones']
   };
   const vocabTopics = {
@@ -866,6 +918,7 @@
   }
 
   function effectiveDeck(config) {
+    if (config.mode === 'exam') return 'sentences';
     return usesVocabulary(config.mode) ? 'vocab' : config.deck;
   }
 
@@ -981,7 +1034,7 @@
     return new Set([value, ...forms].map(answerKey).filter(Boolean));
   }
 
-  function vocabularyChoices(card, item, typed) {
+  function vocabularyChoices(card, item) {
     const isJapanese = card.direction === 'en2jp';
     const prompt = isJapanese ? 'en' : 'jp';
     const answer = isJapanese ? 'jp' : 'en';
@@ -996,8 +1049,6 @@
         options.push(peer);
       }
     }
-    card.accepted = accepted;
-    if (typed) return;
     const distractors = options.filter(peer => ![...peer.forms[answer]].some(form => accepted.has(form)));
     const related = item.type ? distractors.filter(peer => peer.type === item.type) : [];
     const pool = related.length >= 3 ? related : distractors;
@@ -1005,14 +1056,164 @@
     card.correctIndex = card.options.indexOf(card.answer);
   }
 
+  const firstPersonFrames = new Set(['colour_noun', 'preference', 'activity', 'activity_neg', 'eat', 'drink',
+    'instrument', 'sing', 'go_to', 'live_in', 'order', 'nationality', 'age']);
+  const secondPersonFrames = new Set(['preference_q', 'what_kind', 'activity_q', 'day_plan_q', 'day_activity_q']);
+
+  function englishSlot(value) {
+    if (!value.item || value.num != null) return [value];
+    const base = primaryEn(value.item.en);
+    const words = StudyAnswers.englishWords(value.item.en);
+    const variants = words.map(word => ({ ...value, en: value.en.toLowerCase().includes(base) && base
+      ? value.en.replace(new RegExp(base.replace(/[.*+?^${}()|[\]\\]/g, '\\$&'), 'i'), word) : value.en }));
+    const actions = activityPhrases[value.jp]?.map(action => ({ ...value, action })) || [];
+    return [value, ...variants, ...actions];
+  }
+
+  function englishRephrasings(frame, values, model) {
+    switch (frame.id) {
+      case 'preference': return [model.replace(/^I dislike /, 'I do not like ')];
+      case 'what_kind': return [model.replace('What kind of ', 'What type of ')];
+      case 'there_thing':
+      case 'there_animal': return [model.replace(' at ', ' in ')];
+      case 'live_in': return [model.replace('I live ', 'I reside ')];
+      case 'price_q': return [
+        'How much ' + (beVerb(values.i) === 'are' ? 'do ' : 'does ') + thePhrase(values.i) + ' cost?',
+        'What is the price of ' + thePhrase(values.i) + '?'
+      ];
+      case 'price': return [model.replace(/ (is|are) /, beVerb(values.i) === 'are' ? ' cost ' : ' costs ')];
+      case 'request':
+      case 'request2': return ['May', 'Can', 'Could'].flatMap(word => [
+        word + ' I have ' + thePhrase(values.i) + ' please?',
+        word + ' I have ' + thePhrase(values.i) + '?',
+        'Please give me ' + thePhrase(values.i),
+        thePhrase(values.i) + ', please'
+      ]);
+      case 'order': return ['I would like ', 'I will choose ', 'I will take '].map(start => start + thePhrase(values.i));
+      case 'age': return [model.replace(' years old', '')];
+      case 'family_size': return [
+        'My family has ' + values.n.num + (values.n.num === 1 ? ' person' : ' people'),
+        'There ' + (values.n.num === 1 ? 'is ' : 'are ') + values.n.num + (values.n.num === 1 ? ' member' : ' members') + ' in my family'
+      ];
+      case 'day_q': return [model.replace(' of the week', '')];
+      case 'day_plan_q': return ['On ' + values.d.en + ', what do you do?'];
+      case 'day_activity_q': return ['What day do you ' + activityPhrase(values.x) + '?'];
+      default: return [];
+    }
+  }
+
+  function englishSentenceForms(frame, values) {
+    let combinations = [{}];
+    for (const [key, value] of Object.entries(values)) {
+      combinations = combinations.flatMap(parts => englishSlot(value).map(option => ({ ...parts, [key]: option })));
+    }
+    return new Set(combinations.flatMap(parts => {
+      const model = frame.en(parts);
+      return [model, ...englishRephrasings(frame, parts, model)];
+    }).map(StudyAnswers.englishKey));
+  }
+
+  function japanNumber(value) {
+    const digits = '〇一二三四五六七八九';
+    return String(value).split('').reverse().map((digit, place) =>
+      Number(digit) ? (digit === '1' && place ? '' : digits[digit]) + ['', '十', '百', '千'][place] : ''
+    ).reverse().join('');
+  }
+
+  function itemJapaneseForms(item, surface) {
+    const forms = [surface ?? item.jp];
+    const base = primaryJp(item.jp);
+    const sources = StudyAnswers.splitForms(item.jp).filter(variant => !/[()（）\/／]/.test(variant));
+    for (const variant of sources) {
+      if (surface == null || surface === base) forms.push(variant);
+      else if (surface.startsWith(base)) forms.push(variant + surface.slice(base.length));
+    }
+    if (item.type === 'colour_noun' && surface?.endsWith('の')) {
+      const adjectival = { 'あか': 'あかい', 'あお': 'あおい', 'しろ': 'しろい', 'きいろ': 'きいろい', 'くろ': 'くろい' };
+      if (adjectival[base]) forms.push(adjectival[base]);
+    }
+    if (item.type === 'colour_adj' && surface) forms.push(surface.slice(0, -1) + 'の');
+    const suffixes = { age: ['さい', '歳', '才'], counter_people: ['にん', '人'], number: [''] };
+    if (item.num >= 1 && item.num <= 9999 && suffixes[item.type] && (surface == null || surface === base)) {
+      for (const suffix of suffixes[item.type]) forms.push(item.num + suffix, japanNumber(item.num) + suffix);
+    }
+    return [...new Set(forms)];
+  }
+
+  function japaneseSlot(value) {
+    if (!value.item) return StudyAnswers.spellings(value.jp, StudyAnswers.literalSpellings);
+    const item = value.item;
+    const options = {
+      readingIndex: state.readings,
+      adjective: ['adj_i', 'adj_na'].includes(item.type),
+      colour: ['colour_noun', 'colour_adj'].includes(item.type)
+    };
+    return '(?:' + itemJapaneseForms(item, value.jp).map(form => StudyAnswers.japaneseWord(form, options)).join('|') + ')';
+  }
+
+  function japaneseFramePatterns(frame, values) {
+    const templates = [frame.jp];
+    switch (frame.id) {
+      case 'i_adj_neg': templates.push('[n]は [a]。'); break;
+      case 'go_to': templates.push('[p]へ いきます。'); break;
+      case 'there_thing': templates.push('[o]は [p]に あります。'); break;
+      case 'there_animal': templates.push('[a]は [p]に います。'); break;
+      case 'request':
+      case 'request2': templates.push('[i]を おねがいします。', '[i]を ください。', '[i] ください。'); break;
+      case 'age': templates.push('ぼくは [a]です。', '[a]です。'); break;
+      case 'preference':
+        if (values.p.jp === 'きらい') templates.push('[n]が すきじゃないです。', '[n]が すきではありません。');
+        break;
+      case 'family_size': templates.push('わたしの かぞくは [n]です。', 'かぞくは [n] います。'); break;
+    }
+    const subject = firstPersonFrames.has(frame.id) && frame.id !== 'age' ? '(?:わたしは|私は|ぼくは|僕は)?' :
+      secondPersonFrames.has(frame.id) ? '(?:あなたは)?' : '';
+    return templates.map(template => {
+      const words = template.split(/\[([a-z]+)\]/);
+      const pattern = words.map((word, index) => index % 2 ? japaneseSlot(values[word]) :
+        StudyAnswers.spellings(word, StudyAnswers.literalSpellings)).join('');
+      return subject + pattern;
+    });
+  }
+
+  function sentenceMarker(frame, values, direction) {
+    if (direction === 'jp2en') {
+      const accepted = englishSentenceForms(frame, values);
+      return answer => accepted.has(StudyAnswers.englishKey(answer));
+    }
+    const pattern = new RegExp('^(?:' + japaneseFramePatterns(frame, values).join('|') + ')$', 'u');
+    return answer => pattern.test(StudyAnswers.japaneseKey(answer));
+  }
+
+  function wordMarker(item, direction) {
+    const japanese = direction === 'en2jp';
+    const prompt = japanese ? 'en' : 'jp';
+    const prompts = item.forms[prompt];
+    const peers = state.items.vocab.filter(peer => [...peer.forms[prompt]].some(form => prompts.has(form)));
+    if (!japanese) {
+      const accepted = new Set(peers.flatMap(peer => [...StudyAnswers.groupedForms(peer.en, StudyAnswers.englishKey)]));
+      return answer => accepted.has(StudyAnswers.englishKey(answer));
+    }
+    const options = peers.flatMap(peer => itemJapaneseForms(peer).map(form => StudyAnswers.japaneseWord(form, {
+      readingIndex: state.readings,
+      adjective: ['adj_i', 'adj_na'].includes(peer.type),
+      colour: ['colour_noun', 'colour_adj'].includes(peer.type)
+    })));
+    const pattern = new RegExp('^(?:' + options.join('|') + ')$', 'u');
+    return answer => pattern.test(StudyAnswers.japaneseKey(answer));
+  }
+
   function startSession(overrides) {
     const config = { ...state.setup, ...overrides };
     const deck = effectiveDeck(config);
     let cards;
     if (deck === 'sentences') {
-      const frames = framePool(config.group);
+      const frames = framePool(config.group, config.mode === 'exam');
       const count = config.count === 'all' ? frames.length : Math.min(Number(config.count), frames.length);
-      cards = shuffle(frames).map(buildSentenceCard).filter(Boolean).slice(0, count);
+      cards = shuffle(frames).map((frame, index) => {
+        const direction = config.direction === 'mixed' ? (index % 2 ? 'jp2en' : 'en2jp') : config.direction;
+        return buildSentenceCard(frame, config.mode === 'exam' ? direction : null);
+      }).filter(Boolean).slice(0, count);
     } else {
       const pool = config.items || queuedItems(config);
       const chosen = config.count === 'all' ? pool : pool.slice(0, Number(config.count));
@@ -1021,7 +1222,8 @@
         if (item.deck === 'kanji') return kanjiCard(item);
         if (item.deck === 'structures') return structureCard(item);
         const card = vocabCard(item, direction);
-        if (config.mode !== 'flash') vocabularyChoices(card, item, config.mode === 'typed');
+        if (config.mode === 'typed') card.mark = wordMarker(item, card.direction);
+        else if (config.mode !== 'flash') vocabularyChoices(card, item);
         return card;
       });
     }
@@ -1128,17 +1330,19 @@
   function homeView() {
     const stats = deckStats('mixed');
     const caughtUp = !stats.due && stats.seen === stats.total;
-    return heading('Study overview', 'Year 8 Japanese practice, review and reference.') +
-      '<section class="hero"><div class="hero-content"><span class="hero-tag">' + icon('practice') + ' Daily review</span>' +
-      '<h2>' + (stats.due ? 'Your review is ready' : caughtUp ? 'You’re caught up' : 'Ready to study?') + '</h2><p>' +
-      (stats.due ? stats.due + ' ' + (stats.due === 1 ? 'card is' : 'cards are') + ' due. Start with the ones you’re most likely to forget.' :
-        caughtUp ? 'Use custom practice to revisit a topic or review saved cards.' :
-        'Start a short session with cards that are due or new to you.') + '</p><div class="actions">' +
-      button('Start daily review', 'quick', { primary: true, icon: 'play', disabled: caughtUp }) +
-      '<a class="btn" href="#study">Custom practice</a></div></div>' +
-      '<div class="hero-art" aria-hidden="true"><div class="art-orbit"></div><div class="art-tile"><span lang="ja">学</span></div><span class="art-star"></span><span class="art-star"></span></div></section>' +
-      '<div class="metrics" aria-label="Study statistics">' + metric(stats.due, 'Cards due', 'clock', 'orange') +
-      metric(stats.seen, 'Cards studied', 'cards', '') + metric(stats.retained, 'Cards retained', 'check', 'green') + '</div>' +
+    const reviewStatus = stats.due ? stats.due + (stats.due === 1 ? ' card due' : ' cards due') :
+      caughtUp ? 'You’re caught up' : 'Up to 10 new cards';
+    const rows = [
+      ['Daily review', reviewStatus, 'clock', 'orange', button('Start review', 'quick', { mini: true, disabled: caughtUp })],
+      ['Exam translation', 'Translate complete sentences in either direction', 'pen', 'green',
+        button('Set up exam', 'exam-setup', { mini: true, primary: true })],
+      ['Typed vocabulary', 'Recall words and phrases from memory', 'book', 'blue', button('Set up recall', 'typed-setup', { mini: true })]
+    ];
+    return heading('Study overview', 'Year 8 Japanese') +
+      '<section class="dashboard-section"><div class="section-heading"><h2>Practice tasks</h2>' +
+      '<a class="text-link" href="#study">All practice modes</a></div><div class="panel task-list">' +
+      rows.map(([title, subtitle, symbol, colour, action]) => '<div class="task-row">' + iconBlock(symbol, colour) +
+        '<div><h3>' + title + '</h3><p>' + subtitle + '</p></div>' + action + '</div>').join('') + '</div></section>' +
       '<section class="dashboard-section"><div class="section-heading"><h2>Study library</h2><a class="text-link" href="#saved">Saved cards</a></div>' +
       '<div class="decks">' + deckCards() + '</div></section><section class="dashboard-section panel activity-box">' +
       '<div class="section-heading"><div><h2>Study activity</h2><p>Answers in the last 7 days</p></div>' +
@@ -1163,7 +1367,7 @@
     const setup = state.setup;
     const deck = effectiveDeck(setup);
     const sentence = deck === 'sentences';
-    const available = sentence ? framePool(setup.group).length : queuedItems(setup).length;
+    const available = sentence ? framePool(setup.group, setup.mode === 'exam').length : queuedItems(setup).length;
     const length = setup.count === 'all' ? available : Math.min(Number(setup.count), available);
     const audioAvailable = 'speechSynthesis' in window;
     return heading('Practice', 'Choose what to study and how you want to recall it.') +
@@ -1172,17 +1376,18 @@
         '" aria-pressed="' + (setup.mode === mode) + '">' + iconBlock(name) + '<span><strong>' + title +
         '</strong><small>' + description + '</small></span></button>').join('') +
       '</div></fieldset><fieldset><legend>Session settings</legend><div class="settings-grid">' +
-      picklist('setup-deck', 'Deck', usesVocabulary(setup.mode) ? { vocab: 'Vocabulary' } : DECK_NAMES, deck) +
+      picklist('setup-deck', 'Deck', setup.mode === 'exam' ? { sentences: 'Sentences' } : usesVocabulary(setup.mode) ? { vocab: 'Vocabulary' } : DECK_NAMES, deck) +
       (sentence ? picklist('setup-group', 'Sentence topic', { all: 'All sentence topics', ...Object.fromEntries(
         Object.entries(META).map(([key, meta]) => [key, meta.name])) }, setup.group) :
         picklist('setup-scope', 'Cards to include', scopes, setup.scope)) +
       picklist('setup-count', 'Session length', { '5': '5 cards', '10': '10 cards', '20': '20 cards', all: 'All matching cards' }, setup.count) +
       (['vocab', 'structures'].includes(deck) ? picklist('setup-topic', 'Topic', topicOptions(deck), setup.topic) : '') +
-      (['vocab', 'mixed'].includes(deck) && setup.mode !== 'listen' ? picklist('setup-direction', 'Vocabulary direction',
+      ((setup.mode === 'exam' || ['vocab', 'mixed'].includes(deck)) && setup.mode !== 'listen' ? picklist('setup-direction',
+        setup.mode === 'exam' ? 'Translation direction' : 'Vocabulary direction',
         { mixed: 'Both directions', jp2en: 'Japanese to English', en2jp: 'English to Japanese' }, setup.direction) : '') +
       '</div></fieldset></div><aside class="panel session-summary"><h2>Your session</h2><p><strong>' + length + '</strong> ' +
       (sentence ? 'sentence prompts' : length === 1 ? 'card' : 'cards') + '</p><p>' + esc(modes[setup.mode][0]) + ' · ' + esc(DECK_NAMES[deck]) + '</p>' +
-      (setup.mode === 'typed' && setup.direction !== 'jp2en' ? '<p>Japanese answers use your device’s Japanese keyboard.</p>' : '') +
+      (['typed', 'exam'].includes(setup.mode) && setup.direction !== 'jp2en' ? '<p>Japanese input tools are available during the session.</p>' : '') +
       (setup.mode === 'listen' && !audioAvailable ? '<p>Audio is unavailable in this browser. You can reveal the Japanese prompt during practice.</p>' : '') +
       (length ? '' : '<p>Choose a different card filter or topic to start.</p>') +
       button('Start practice', 'start', { primary: true, icon: 'play', disabled: !length }) + '</aside></div>';
@@ -1326,15 +1531,103 @@
     return '<span' + (hasJa(value) ? ' lang="ja"' : '') + '>' + esc(value) + '</span>';
   }
 
+  const kanaGroups = [
+    'あいうえお かきくけこ さしすせそ たちつてと なにぬねの はひふへほ まみむめも やゆよ らりるれろ わをん',
+    'がぎぐげご ざじずぜぞ だぢづでど ばびぶべぼ ぱぴぷぺぽ ゔ',
+    'ぁぃぅぇぉ ゃゅょ っ ゎ ー ・ 、 。'
+  ];
+
+  function japaneseTools() {
+    return '<details class="japanese-tools"><summary>Japanese input tools</summary><div class="input-tools-body">' +
+      '<div class="input-tabs" aria-label="Writing system">' +
+      ['Hiragana', 'Katakana', 'Kanji'].map((label, index) => '<button type="button" data-action="input-script" data-value="' +
+        index + '" aria-pressed="' + (index === 0) + '">' + label + '</button>').join('') +
+      '</div><div id="input-script-panel">' + scriptPanel(0) + '</div></div></details>';
+  }
+
+  function characterButton(character, label, replace = false) {
+    return '<button type="button" class="character-key" data-action="' + (replace ? 'replace-reading' : 'insert-character') +
+      '" data-value="' + esc(character) + '"' + (label ? ' title="' + esc(label) + '" aria-label="' + esc(character + ' ' + label) + '"' : '') +
+      '><span lang="ja">' + esc(character) + '</span></button>';
+  }
+
+  function scriptPanel(script) {
+    if (script === 2) {
+      return '<label class="field" for="kanji-lookup"><span>Find kanji by reading, meaning, or character</span>' +
+        '<input id="kanji-lookup" type="search" autocomplete="off" placeholder="e.g. がく or school"></label>' +
+        '<div class="actions input-edit">' + button('Use selected reading', 'lookup-selection', { mini: true, quiet: true }) +
+        '<span id="selected-reading"></span></div><div id="kanji-results">' + kanjiResults('') + '</div>';
+    }
+    return kanaGroups.map((group, index) => '<div class="kana-group" aria-label="' +
+      ['Basic kana', 'Voiced kana', 'Small kana and punctuation'][index] + '">' +
+      Array.from(script === 1 ? StudyAnswers.katakana(group.replace(/ /g, '')) : group.replace(/ /g, ''),
+        character => characterButton(character)).join('') + '</div>').join('') +
+      '<div class="actions input-edit">' + button('Space', 'insert-character', { mini: true, quiet: true, data: ' ' }) +
+      button('Backspace', 'delete-character', { mini: true, quiet: true }) + '</div>';
+  }
+
+  function kanjiResults(query, replacement) {
+    const term = StudyAnswers.kana(query.trim()).toLowerCase();
+    const entries = new Map();
+    for (const item of state.items.kanji) {
+      entries.set(item.kanji, { character: item.kanji, readings: item.on.concat(item.kun), meaning: item.meanings.join(' / ') });
+    }
+    if (term) {
+      for (const examples of state.readings.values()) {
+        for (const example of examples) {
+          if (entries.has(example.written)) continue;
+          entries.set(example.written, { character: example.written, readings: [example.reading], meaning: example.meaning || '' });
+        }
+      }
+      for (const [reading, written] of Object.entries(StudyAnswers.kanjiSpellings)) {
+        for (const character of written) {
+          if (!entries.has(character) && /\p{Script=Han}/u.test(character)) {
+            entries.set(character, { character, readings: [reading], meaning: '' });
+          }
+        }
+      }
+    }
+    const matches = [...entries.values()].filter(({ character, readings, meaning }) =>
+      !term || [character, ...readings, meaning].some(value => StudyAnswers.kana(value).toLowerCase().includes(term)));
+    if (term) matches.sort((a, b) => Number(b.readings.some(reading => StudyAnswers.kana(reading) === term)) -
+      Number(a.readings.some(reading => StudyAnswers.kana(reading) === term)));
+    const shown = term ? matches.slice(0, 40) : matches;
+    return shown.length ? '<div class="kana-group kanji-keys">' + shown.map(({ character, readings, meaning }) =>
+      characterButton(character, [...readings, meaning].filter(Boolean).join(' · '), replacement)).join('') +
+      '</div>' + (shown.length < matches.length ? '<p class="muted">Refine the search to see more matches.</p>' : '') :
+      '<p class="muted">No matching kanji in the study library.</p>';
+  }
+
+  function updateKanjiResults(query) {
+    const answer = $('#typed-answer');
+    const selected = answer.value.slice(answer.selectionStart, answer.selectionEnd);
+    const replace = Boolean(selected && StudyAnswers.japaneseKey(selected) === StudyAnswers.japaneseKey(query));
+    $('#selected-reading').textContent = replace ? 'Replacing ' + selected : '';
+    $('#kanji-results').innerHTML = kanjiResults(query, replace);
+  }
+
+  function editJapanese(text, removePrevious = false, replaceReading = false) {
+    const answer = $('#typed-answer');
+    const start = answer.selectionStart;
+    const end = answer.selectionEnd;
+    const deleteStart = removePrevious && start === end && start ? start - Array.from(answer.value.slice(0, start)).at(-1).length : start;
+    const replace = replaceReading && start !== end &&
+      StudyAnswers.japaneseKey(answer.value.slice(start, end)) === StudyAnswers.japaneseKey($('#kanji-lookup').value);
+    const replaceEnd = replaceReading && !replace ? start : end;
+    if (answer.value.length - (replaceEnd - deleteStart) + text.length > answer.maxLength) return;
+    answer.setRangeText(text, deleteStart, replaceEnd, 'end');
+    answer.focus({ preventScroll: true });
+  }
+
   function sessionView(session) {
     if (session.finished) return resultsView(session);
     const card = session.cards[session.index];
     const count = session.cards.length;
-    const title = session.config.label || DECK_NAMES[session.deck];
+    const title = session.config.label || (session.mode === 'exam' ? modes.exam[0] : DECK_NAMES[session.deck]);
     const progress = session.results.length;
     const flash = session.mode === 'flash';
     const listening = session.mode === 'listen';
-    const typed = session.mode === 'typed';
+    const typed = ['typed', 'exam'].includes(session.mode);
     const feedback = session.feedback;
     const canHear = 'speechSynthesis' in window;
     const prompt = card.kind === 'sentence' ? card.prompt : esc(card.prompt);
@@ -1346,7 +1639,10 @@
     } else if (typed) {
       actions = feedback ? '' : '<form id="typed-form"><label class="field" for="typed-answer"><span>' +
         (card.direction === 'en2jp' ? 'Your answer in Japanese' : 'Your answer in English') +
-        '</span><input id="typed-answer" name="answer" required autocomplete="off" autocapitalize="off" spellcheck="false"></label>' +
+        '</span><textarea id="typed-answer" name="answer" rows="' + (card.kind === 'translation' ? 3 : 1) +
+        '" required maxlength="400" autocomplete="off" autocapitalize="off" spellcheck="false"' +
+        (card.direction === 'en2jp' ? ' lang="ja"' : '') + '></textarea></label>' +
+        (card.direction === 'en2jp' ? japaneseTools() : '') +
         '<div class="actions"><button class="btn btn-primary" type="submit">Check answer</button>' +
         button('Show answer', 'skip-answer', { quiet: true }) + '</div></form>';
     } else {
@@ -1362,7 +1658,7 @@
     const helper = flash ? session.revealed ? '1 Again · 2 Got it' : 'Space to reveal' :
       feedback ? 'Enter to continue' : typed ? '' : 'Number keys 1–' + card.options.length + ' to choose';
     return '<div class="session"><div class="section-heading session-top"><div><h1 tabindex="-1">' + esc(title) +
-      '</h1><p>' + esc(modes[session.mode][0]) + ' · Card ' + (session.index + 1) + ' of ' + count + '</p></div>' +
+      '</h1><p>' + esc(modes[session.mode][0]) + (session.mode === 'exam' ? ' · Question ' : ' · Card ') + (session.index + 1) + ' of ' + count + '</p></div>' +
       button('End session', 'end', { mini: true, quiet: true }) + '</div>' + meter(progress, count, 'Session completion') +
       '<article class="panel study-card"><div class="card-top"><span class="label">' +
       esc(listening ? 'Listen for the meaning' : card.label) + '</span><div class="row-actions">' +
@@ -1388,7 +1684,7 @@
   function resultsView(session) {
     const missed = session.results.filter(result => !result.correct);
     const correct = session.results.length - missed.length;
-    return '<div class="session">' + heading('Session results', session.config.label || DECK_NAMES[session.deck]) +
+    return '<div class="session">' + heading('Session results', session.config.label || (session.mode === 'exam' ? modes.exam[0] : DECK_NAMES[session.deck])) +
       '<div class="metrics">' + metric(session.results.length, 'Answered', 'cards', '') + metric(correct, 'Correct', 'check', 'green') +
       metric(percent(correct, session.results.length) + '%', 'Accuracy', 'target', 'blue') + '</div>' +
       '<div class="panel results-panel"><div class="actions">' +
@@ -1406,7 +1702,10 @@
     $('#navigation').innerHTML = navGroups.map(group => '<div class="nav-group"><p class="nav-label">' + group.label +
       '</p>' + group.links.map(([key, label, symbol]) => '<a href="#' + key + '" class="nav-link"' +
         (key === route ? ' aria-current="page"' : '') + '>' + icon(symbol) + '<span>' + label + '</span></a>').join('') + '</div>').join('');
-    $('#breadcrumb').innerHTML = '<div class="crumb"><span>Year 8 Japanese</span>' + icon('chevron') + '<strong>' + current[1] + '</strong></div>';
+    $('#breadcrumb').innerHTML = '<div class="crumb"><span>' + current[1] + '</span></div>';
+    const group = navGroups.find(section => section.links.some(([key]) => key === route));
+    $('#view-tabs').innerHTML = group.links.map(([key, label]) => '<a href="#' + key + '"' +
+      (key === route ? ' aria-current="page"' : '') + '>' + label + '</a>').join('');
     document.title = current[1] + ' · Year 8 Japanese';
   }
 
@@ -1414,7 +1713,7 @@
     const streak = streakCount();
     const today = todayCount();
     const goal = state.settings.goal;
-    $('#top-status').innerHTML = '<span class="mobile-goal">' + icon('target') + today + ' / ' + goal + ' answers today</span><span class="streak">' + icon('flame') + streak + ' day streak</span>';
+    $('#top-status').innerHTML = '<span class="streak">' + icon('flame') + streak + ' day streak</span>';
     $('#daily-goal').innerHTML = '<div class="goal"><span class="goal-title">' + icon('target') + ' Daily goal</span>' +
       meter(today, goal, 'Daily answer goal') + '<p>' + today + ' / ' + goal + ' answers</p></div>';
   }
@@ -1444,7 +1743,7 @@
   function applyTheme() {
     const theme = state.settings.theme || (matchMedia('(prefers-color-scheme: dark)').matches ? 'dark' : 'light');
     document.documentElement.dataset.theme = theme;
-    $('meta[name="theme-color"]').content = theme === 'dark' ? '#171421' : '#f8f8fc';
+    $('meta[name="theme-color"]').content = theme === 'dark' ? '#152421' : '#edf3f1';
     $('#theme-toggle').innerHTML = theme === 'dark' ? icon('sun') + '<span>Light mode</span>' : icon('moon') + '<span>Dark mode</span>';
   }
 
@@ -1548,6 +1847,27 @@
           break;
         }
         case 'start': startSession(); break;
+        case 'exam-setup':
+        case 'typed-setup':
+          state.setup.mode = action === 'exam-setup' ? 'exam' : 'typed';
+          state.setup.topic = 'all';
+          location.hash = '#study';
+          break;
+        case 'input-script':
+          $all('[data-action="input-script"]').forEach(tab => tab.setAttribute('aria-pressed', String(tab === control)));
+          $('#input-script-panel').innerHTML = scriptPanel(Number(value));
+          break;
+        case 'insert-character': editJapanese(value); break;
+        case 'replace-reading': editJapanese(value, false, true); break;
+        case 'delete-character': editJapanese('', true); break;
+        case 'lookup-selection': {
+          const answer = $('#typed-answer');
+          const reading = answer.value.slice(answer.selectionStart, answer.selectionEnd);
+          $('#kanji-lookup').value = reading;
+          updateKanjiResults(reading);
+          $('#kanji-lookup').focus({ preventScroll: true });
+          break;
+        }
         case 'end':
           if (session.finished || !session.results.length || window.confirm('End this session? Your completed answers will stay saved.')) endSession();
           break;
@@ -1558,7 +1878,7 @@
         case 'next': advanceSession(); break;
         case 'retry-missed':
           openSession(shuffle(session.results.filter(result => !result.correct).map(result => result.card)),
-            session.deck, { ...session.config, mode: 'flash', label: 'Missed cards' });
+            session.deck, { ...session.config, mode: ['exam', 'typed'].includes(session.mode) ? session.mode : 'flash', label: 'Missed cards' });
           break;
         case 'more': {
           const settings = browseSettings(currentRoute());
@@ -1608,6 +1928,10 @@
     });
 
     document.addEventListener('input', event => {
+      if (event.target.id === 'kanji-lookup') {
+        updateKanjiResults(event.target.value);
+        return;
+      }
       if (event.target.id !== 'library-search') return;
       const settings = browseSettings(currentRoute());
       settings.query = event.target.value;
@@ -1621,10 +1945,20 @@
       const session = state.session;
       const answer = $('#typed-answer').value.trim();
       if (!answer) return;
-      submitAnswer(session.cards[session.index].accepted.has(answerKey(answer)), answer);
+      submitAnswer(session.cards[session.index].mark(answer), answer);
     });
 
     document.addEventListener('keydown', event => {
+      if (event.target.id === 'kanji-lookup' && event.key === 'Enter' && !event.isComposing && event.keyCode !== 229) {
+        event.preventDefault();
+        $('#kanji-results button')?.focus();
+        return;
+      }
+      if (event.target.id === 'typed-answer' && event.key === 'Enter' && !event.shiftKey && !event.isComposing && event.keyCode !== 229) {
+        event.preventDefault();
+        event.target.form.requestSubmit();
+        return;
+      }
       const session = state.session;
       if (!session || session.finished || currentRoute() !== 'study' || event.isComposing ||
           event.altKey || event.ctrlKey || event.metaKey || event.repeat ||

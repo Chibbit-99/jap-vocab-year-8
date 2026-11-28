@@ -19,9 +19,10 @@ Serve the repository root so the page can load `assets/` and the three JSON file
 ## What it does
 
 - Start a **daily review** with up to 10 due cards. When no cards are due, it offers new cards.
-- Build a session with **flashcards, multiple choice, typed recall, or listening**. Typed recall and listening use the vocabulary deck. Typed Japanese answers use your device’s Japanese keyboard, and listening uses the browser’s Japanese text-to-speech.
+- Build a session with **flashcards, multiple choice, typed vocabulary, listening, or exam translation**. Listening uses the browser’s Japanese text-to-speech.
 - Browse **480 vocabulary entries, 68 kanji, and 76 grammar patterns**. Search or filter the library, bookmark cards, and practise from the matching results.
-- Practise **sentences** by filling in a blank from a translation. Feedback shows the full sentence and the grammar rule when available.
+- Translate **full sentences** in either direction in exam practice. Prompts fill grammar patterns with compatible vocabulary. Feedback shows a model answer and the grammar rule. The original fill-in-the-blank questions are also available through the Sentences deck.
+- Typed answers accept course alternatives and common synonyms. Marking ignores case and punctuation and recognises supported kana and kanji spellings. When answering in Japanese, use your device keyboard or the built-in hiragana and katakana keys and searchable kanji and compounds.
 - Check missed cards at the end of a session and retry them immediately. Missed cards become due after 10 minutes, and successful spaced reviews extend the interval up to 14 days.
 - Track coverage, accuracy, a daily answer goal, and a streak. The app stores progress and bookmarks in the current browser.
 
